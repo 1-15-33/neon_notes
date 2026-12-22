@@ -1,0 +1,318 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0518">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Заметки под небом</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231a0b36'/%3E%3Cstop offset='1' stop-color='%233b154d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='14' cy='14' r='2' fill='%23fff' opacity='.9'/%3E%3Ccircle cx='46' cy='10' r='1.5' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='52' cy='26' r='1.8' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='30' cy='6' r='1.2' fill='%23fff' opacity='.6'/%3E%3Cpath d='M8 52c8-10 16-10 24 0s16 10 24 0v12H8z' fill='%23090312'/%3E%3Ccircle cx='24' cy='34' r='4' fill='%23ff0066'/%3E%3Ccircle cx='40' cy='42' r='3' fill='%23ff0066'/%3E%3Ccircle cx='32' cy='22' r='2.5' fill='%23ff0066'/%3E%3C/svg%3E">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: manipulation;
+        }
+        body {
+            background: #0b0518;
+            min-height: 100vh;
+            min-height: 100dvh;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #fff;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-text-size-adjust: 100%;
+        }
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .notes-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+            width: 90%;
+            max-width: 440px;
+            max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: rgba(11, 5, 24, 0.78);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 0, 102, 0.3);
+            border-radius: 24px;
+            padding: 24px;
+            padding-bottom: calc(24px + env(safe-area-inset-bottom));
+            box-shadow: 0 0 40px rgba(255, 0, 102, 0.15);
+            text-align: center;
+        }
+        .notes-container h2 {
+            font-weight: 300;
+            font-size: 20px;
+            letter-spacing: 2px;
+            color: #ff0066;
+            text-shadow: 0 0 20px #ff0066;
+            margin-bottom: 15px;
+        }
+        .notes-container textarea {
+            width: 100%;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            padding: 14px;
+            color: #e0d0ff;
+            font-size: 16px;
+            font-family: 'Courier New', monospace;
+            resize: none;
+            outline: none;
+            transition: 0.3s;
+            -webkit-user-select: text;
+            user-select: text;
+            touch-action: manipulation;
+        }
+        .notes-container textarea:focus {
+            border-color: #ff0066;
+            box-shadow: 0 0 20px rgba(255, 0, 102, 0.2);
+        }
+        .notes-container .btn-group {
+            margin-top: 16px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .notes-container button {
+            background: transparent;
+            border: 1px solid #ff0066;
+            color: #ff0066;
+            padding: 12px 18px;
+            min-height: 44px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: 0.3s;
+            letter-spacing: 1px;
+            flex: 1 1 auto;
+            min-width: 110px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .notes-container button:active {
+            background: #ff0066;
+            color: #0b0518;
+            box-shadow: 0 0 30px #ff0066;
+            transform: scale(0.97);
+        }
+        .notes-container .status {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.3);
+            margin-top: 18px;
+            letter-spacing: 1px;
+        }
+        .notes-container .status span {
+            color: #ff0066;
+        }
+        @media (max-width: 480px) {
+            .notes-container {
+                width: 92%;
+                padding: 18px;
+                padding-bottom: calc(18px + env(safe-area-inset-bottom));
+                border-radius: 18px;
+            }
+            .notes-container h2 {
+                font-size: 17px;
+                letter-spacing: 1px;
+            }
+            .notes-container textarea {
+                height: 130px;
+                font-size: 16px;
+                padding: 12px;
+            }
+            .notes-container button {
+                padding: 11px 12px;
+                font-size: 13px;
+                min-width: 0;
+                flex: 1 1 calc(50% - 8px);
+            }
+            .notes-container .btn-group {
+                gap: 8px;
+            }
+        }
+        @media (max-width: 360px) {
+            .notes-container button {
+                padding: 10px 8px;
+                font-size: 12px;
+                letter-spacing: 0.5px;
+            }
+            .notes-container h2 {
+                font-size: 15px;
+            }
+            .notes-container textarea {
+                height: 110px;
+            }
+        }
+        @media (max-height: 500px) {
+            .notes-container textarea {
+                height: 90px;
+            }
+            .notes-container {
+                padding: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="animeCanvas"></canvas>
+
+    <div class="notes-container">
+        <h2>✦ ЗАМЕТКИ ПОД НЕБОМ ✦</h2>
+        <textarea id="noteArea" placeholder="Напиши что-то важное..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
+        <div class="btn-group">
+            <button onclick="saveNote()">💾 Сохранить</button>
+            <button onclick="loadNote()">📂 Загрузить</button>
+            <button onclick="clearNote()">🗑️ Очистить</button>
+        </div>
+        <div class="status">// <span id="noteStatus">пусто</span> //</div>
+    </div>
+
+    <script>
+        var canvas = document.getElementById("animeCanvas");
+        var ctx = canvas.getContext("2d");
+
+        function resizeCanvas() {
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(window.innerWidth * dpr);
+            canvas.height = Math.floor(window.innerHeight * dpr);
+            canvas.style.width = window.innerWidth + 'px';
+            canvas.style.height = window.innerHeight + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', function () {
+            setTimeout(resizeCanvas, 150);
+        });
+
+        var petals = [];
+        var stars = [];
+
+        for (var i = 0; i < 60; i++) {
+            stars.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight * 0.7, r: Math.random() * 1.5, alpha: Math.random() });
+        }
+
+        for (var j = 0; j < 35; j++) {
+            petals.push({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                r: Math.random() * 4 + 2,
+                speedX: Math.random() * 1 + 0.5,
+                speedY: Math.random() * 1.5 + 1
+            });
+        }
+
+        function drawAnimeScene() {
+            var w = window.innerWidth;
+            var h = window.innerHeight;
+
+            var grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, '#0a0314');
+            grad.addColorStop(0.4, '#1a0b36');
+            grad.addColorStop(0.7, '#3b154d');
+            grad.addColorStop(1, '#14051a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            for (var i = 0; i < stars.length; i++) {
+                var s = stars[i];
+                ctx.fillStyle = "rgba(255, 255, 255, " + s.alpha + ")";
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+                s.alpha += (Math.random() > 0.5 ? 0.02 : -0.02);
+                if (s.alpha < 0) s.alpha = 0;
+                if (s.alpha > 1) s.alpha = 1;
+            }
+
+            ctx.fillStyle = "#090312";
+            var baseY = h * 0.75;
+            for (var b = 0; b < w; b += 60) {
+                var hh = Math.sin(b * 0.05) * 40 + 80;
+                ctx.fillRect(b, baseY - hh, 62, hh + h);
+            }
+
+            for (var k = 0; k < petals.length; k++) {
+                var p = petals[k];
+                ctx.fillStyle = "#ff0066";
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = "#ff0066";
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+
+                p.x -= p.speedX;
+                p.y += p.speedY;
+                if (p.y > h || p.x < 0) {
+                    p.y = -10;
+                    p.x = Math.random() * w;
+                }
+            }
+            ctx.shadowBlur = 0;
+
+            requestAnimationFrame(drawAnimeScene);
+        }
+
+        drawAnimeScene();
+
+        function saveNote() {
+            var text = document.getElementById('noteArea').value;
+            localStorage.setItem('animeNote', text);
+            document.getElementById('noteStatus').innerText = 'сохранено';
+            setTimeout(function() { document.getElementById('noteStatus').innerText = 'готово'; }, 1500);
+        }
+
+        function loadNote() {
+            var saved = localStorage.getItem('animeNote');
+            if (saved !== null) {
+                document.getElementById('noteArea').value = saved;
+                document.getElementById('noteStatus').innerText = 'загружено';
+                setTimeout(function() { document.getElementById('noteStatus').innerText = 'готово'; }, 1500);
+            } else {
+                document.getElementById('noteStatus').innerText = 'пусто';
+            }
+        }
+
+        function clearNote() {
+            document.getElementById('noteArea').value = '';
+            localStorage.removeItem('animeNote');
+            document.getElementById('noteStatus').innerText = 'очищено';
+            setTimeout(function() { document.getElementById('noteStatus').innerText = 'пусто'; }, 1500);
+        }
+
+        window.onload = function() {
+            var saved = localStorage.getItem('animeNote');
+            if (saved !== null) {
+                document.getElementById('noteArea').value = saved;
+                document.getElementById('noteStatus').innerText = 'загружено';
+            }
+        };
+    </script>
+</body>
+</html>
