@@ -434,6 +434,28 @@
             display: block;
             pointer-events: none;
         }
+        .attach-card .attach-audio-cover {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: rgba(255, 0, 102, 0.1);
+            color: #ff0066;
+            font-size: 26px;
+            padding: 6px;
+            text-align: center;
+        }
+        .attach-card .attach-audio-cover .audio-name {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.7);
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
         .attach-card .attach-type {
             position: absolute;
             left: 6px;
@@ -552,6 +574,9 @@
             max-height: 100%;
             border-radius: 12px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+        }
+        .lightbox audio {
+            width: min(560px, 92vw);
         }
         .lightbox .lb-close {
             position: absolute;
@@ -785,9 +810,9 @@
                     <textarea class="text-input" id="textInput" placeholder="Начни писать..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
                     <div class="attachments-bar">
                         <button class="attach-btn" id="attachBtn">📎 Прикрепить</button>
-                        <span class="attach-hint" id="attachHint">фото, картинки, видео (до 5 ГБ)</span>
+                        <span class="attach-hint" id="attachHint">фото, картинки, видео, аудио (до 5 ГБ)</span>
                         <span class="upload-progress" id="uploadProgress"></span>
-                        <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none;">
+                        <input type="file" id="fileInput" accept="image/*,video/*,audio/*" multiple style="display:none;">
                     </div>
                     <div class="attachments-grid" id="attachmentsGrid"></div>
                 </div>
@@ -1183,7 +1208,7 @@
             var ids = n.attachmentIds || [];
             document.getElementById('attachHint').innerText = ids.length
                 ? (ids.length + ' вложений')
-                : 'фото, картинки, видео (до 5 ГБ)';
+                : 'фото, картинки, видео, аудио (до 5 ГБ)';
 
             ids.forEach(function (fid) {
                 dbGet(STORE_FILES, fid).then(function (rec) {
@@ -1203,6 +1228,11 @@
                             v.playsInline = true;
                             v.preload = 'metadata';
                             card.appendChild(v);
+                        } else if (rec.type.indexOf('audio') === 0) {
+                            var cover = document.createElement('div');
+                            cover.className = 'attach-audio-cover';
+                            cover.innerHTML = '🎵<div class="audio-name">' + (rec.name || 'audio') + '</div>';
+                            card.appendChild(cover);
                         } else {
                             var img = document.createElement('img');
                             img.src = url;
@@ -1227,7 +1257,9 @@
 
                     var type = document.createElement('div');
                     type.className = 'attach-type';
-                    type.innerText = rec.type.indexOf('video') === 0 ? '🎬 видео' : '🖼 фото';
+                    if (rec.type.indexOf('video') === 0) type.innerText = '🎬 видео';
+                    else if (rec.type.indexOf('audio') === 0) type.innerText = '🎵 аудио';
+                    else type.innerText = '🖼 фото';
                     card.appendChild(type);
 
                     var size = document.createElement('div');
@@ -1264,6 +1296,12 @@
                     v.style.maxWidth = '100%';
                     v.style.maxHeight = '100%';
                     content.appendChild(v);
+                } else if (rec.type.indexOf('audio') === 0) {
+                    var a = document.createElement('audio');
+                    a.src = url;
+                    a.controls = true;
+                    a.autoplay = true;
+                    content.appendChild(a);
                 } else {
                     var img = document.createElement('img');
                     img.src = url;
@@ -1292,6 +1330,8 @@
             var content = document.getElementById('lbContent');
             var v = content.querySelector('video');
             if (v) { try { v.pause(); } catch (e) {} }
+            var a = content.querySelector('audio');
+            if (a) { try { a.pause(); } catch (e) {} }
             content.innerHTML = '';
             lb.classList.remove('open');
         }
