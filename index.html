@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0b0518">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Заметки под небом">
@@ -477,6 +478,28 @@
             padding: 2px 5px;
             border-radius: 6px;
             letter-spacing: 0.3px;
+        }
+        .attach-card .attach-dl {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(0, 0, 0, 0.65);
+            color: #e0d0ff;
+            font-size: 13px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+        .attach-card .attach-dl:active {
+            background: #e0d0ff;
+            color: #0b0518;
         }
         .attach-card .attach-del {
             position: absolute;
@@ -1077,6 +1100,42 @@
             });
         }
 
+        function detectFileKind(rec) {
+            var t = (rec && rec.type ? rec.type : '').toLowerCase();
+            var n = (rec && rec.name ? rec.name : '').toLowerCase();
+            if (t.indexOf('video') === 0) return 'video';
+            if (t.indexOf('audio') === 0) return 'audio';
+            if (t.indexOf('image') === 0) return 'image';
+            if (/\.(mp4|webm|mov|mkv|avi|m4v)$/.test(n)) return 'video';
+            if (/\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|weba)$/.test(n)) return 'audio';
+            if (/\.(png|jpe?g|gif|webp|bmp|svg|avif)$/.test(n)) return 'image';
+            return 'file';
+        }
+
+        function downloadFile(fid, rec) {
+            function doDownload(url) {
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = rec.name || ('file_' + fid);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+            if (fileUrls[fid]) {
+                doDownload(fileUrls[fid]);
+            } else if (rec.isChunked) {
+                loadBlobFromChunks(rec).then(function (blob) {
+                    var url = URL.createObjectURL(blob);
+                    fileUrls[fid] = url;
+                    doDownload(url);
+                });
+            } else if (rec.blob) {
+                var url = URL.createObjectURL(rec.blob);
+                fileUrls[fid] = url;
+                doDownload(url);
+            }
+        }
+
         var notes = [];
         var activeId = null;
         var saveTimer = null;
@@ -1213,59 +1272,81 @@
             ids.forEach(function (fid) {
                 dbGet(STORE_FILES, fid).then(function (rec) {
                     if (!rec) return;
+                    var kind = detectFileKind(rec);
                     var card = document.createElement('div');
                     card.className = 'attach-card';
                     card.onclick = function (e) {
                         if (e.target.classList.contains('attach-del')) return;
+                        if (e.target.classList.contains('attach-dl')) return;
                         openLightbox(fid, rec);
                     };
 
                     function attachUrl(url) {
-                        if (rec.type.indexOf('video') === 0) {
+                        if (kind === 'video') {
                             var v = document.createElement('video');
                             v.src = url;
                             v.muted = true;
                             v.playsInline = true;
                             v.preload = 'metadata';
                             card.appendChild(v);
-                        } else if (rec.type.indexOf('audio') === 0) {
+                        } else if (kind === 'audio') {
                             var cover = document.createElement('div');
                             cover.className = 'attach-audio-cover';
                             cover.innerHTML = '🎵<div class="audio-name">' + (rec.name || 'audio') + '</div>';
                             card.appendChild(cover);
-                        } else {
+                        } else if (kind === 'image') {
                             var img = document.createElement('img');
                             img.src = url;
                             img.alt = rec.name || 'image';
                             card.appendChild(img);
+                        } else {
+                            var cover2 = document.createElement('div');
+                            cover2.className = 'attach-audio-cover';
+                            cover2.innerHTML = '📎<div class="audio-name">' + (rec.name || 'file') + '</div>';
+                            card.appendChild(cover2);
                         }
                     }
 
-                    if (fileUrls[fid]) {
-                        attachUrl(fileUrls[fid]);
-                    } else if (rec.isChunked) {
-                        loadBlobFromChunks(rec).then(function (blob) {
-                            var url = URL.createObjectURL(blob);
+                    if (kind === 'image' || kind === 'video' || kind === 'audio') {
+                        if (fileUrls[fid]) {
+                            attachUrl(fileUrls[fid]);
+                        } else if (rec.isChunked) {
+                            loadBlobFromChunks(rec).then(function (blob) {
+                                var url = URL.createObjectURL(blob);
+                                fileUrls[fid] = url;
+                                attachUrl(url);
+                            });
+                        } else if (rec.blob) {
+                            var url = URL.createObjectURL(rec.blob);
                             fileUrls[fid] = url;
                             attachUrl(url);
-                        });
-                    } else if (rec.blob) {
-                        var url = URL.createObjectURL(rec.blob);
-                        fileUrls[fid] = url;
-                        attachUrl(url);
+                        }
+                    } else {
+                        attachUrl('');
                     }
 
                     var type = document.createElement('div');
                     type.className = 'attach-type';
-                    if (rec.type.indexOf('video') === 0) type.innerText = '🎬 видео';
-                    else if (rec.type.indexOf('audio') === 0) type.innerText = '🎵 аудио';
-                    else type.innerText = '🖼 фото';
+                    if (kind === 'video') type.innerText = '🎬 видео';
+                    else if (kind === 'audio') type.innerText = '🎵 аудио';
+                    else if (kind === 'image') type.innerText = '🖼 фото';
+                    else type.innerText = '📎 файл';
                     card.appendChild(type);
 
                     var size = document.createElement('div');
                     size.className = 'attach-size';
                     size.innerText = formatSize(rec.size || 0);
                     card.appendChild(size);
+
+                    var dl = document.createElement('button');
+                    dl.className = 'attach-dl';
+                    dl.innerText = '⬇';
+                    dl.title = 'Скачать';
+                    dl.onclick = function (e) {
+                        e.stopPropagation();
+                        downloadFile(fid, rec);
+                    };
+                    card.appendChild(dl);
 
                     var del = document.createElement('button');
                     del.className = 'attach-del';
@@ -1285,9 +1366,10 @@
             var lb = document.getElementById('lightbox');
             var content = document.getElementById('lbContent');
             content.innerHTML = '';
+            var kind = detectFileKind(rec);
 
             function show(url) {
-                if (rec.type.indexOf('video') === 0) {
+                if (kind === 'video') {
                     var v = document.createElement('video');
                     v.src = url;
                     v.controls = true;
@@ -1296,16 +1378,21 @@
                     v.style.maxWidth = '100%';
                     v.style.maxHeight = '100%';
                     content.appendChild(v);
-                } else if (rec.type.indexOf('audio') === 0) {
+                } else if (kind === 'audio') {
                     var a = document.createElement('audio');
                     a.src = url;
                     a.controls = true;
                     a.autoplay = true;
                     content.appendChild(a);
-                } else {
+                } else if (kind === 'image') {
                     var img = document.createElement('img');
                     img.src = url;
                     content.appendChild(img);
+                } else {
+                    var msg = document.createElement('div');
+                    msg.style.cssText = 'color:#e0d0ff;font-size:14px;text-align:center;';
+                    msg.innerText = 'Файл: ' + (rec.name || 'без имени') + '\n' + formatSize(rec.size || 0);
+                    content.appendChild(msg);
                 }
                 lb.classList.add('open');
             }
