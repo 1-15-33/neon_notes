@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#0b0518">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Заметки под небом">
     <title>Заметки под небом</title>
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231a0b36'/%3E%3Cstop offset='1' stop-color='%233b154d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='14' cy='14' r='2' fill='%23fff' opacity='.9'/%3E%3Ccircle cx='46' cy='10' r='1.5' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='52' cy='26' r='1.8' fill='%23fff' opacity='.8'/%3E%3Ccircle cx='30' cy='6' r='1.2' fill='%23fff' opacity='.6'/%3E%3Cpath d='M8 52c8-10 16-10 24 0s16 10 24 0v12H8z' fill='%23090312'/%3E%3Ccircle cx='24' cy='34' r='4' fill='%23ff0066'/%3E%3Ccircle cx='40' cy='42' r='3' fill='%23ff0066'/%3E%3Ccircle cx='32' cy='22' r='2.5' fill='%23ff0066'/%3E%3C/svg%3E">
     <style>
         * {
@@ -40,140 +42,696 @@
             width: 100%;
             height: 100%;
         }
-        .notes-container {
+        .app {
             position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
+            inset: 0;
             z-index: 1;
-            width: 90%;
-            max-width: 440px;
-            max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            display: flex;
+            padding: 16px;
+            padding-top: calc(16px + env(safe-area-inset-top));
+            padding-bottom: calc(16px + env(safe-area-inset-bottom));
+            gap: 16px;
+            pointer-events: none;
+        }
+        .sidebar,
+        .widget-card,
+        .editor {
+            pointer-events: auto;
+            background: rgba(11, 5, 24, 0.42);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 0, 102, 0.35);
+            box-shadow: 0 0 30px rgba(255, 0, 102, 0.12);
+        }
+        .sidebar {
+            width: 280px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            border-radius: 22px;
+            overflow: hidden;
+        }
+        .sidebar-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 14px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .sidebar-head h3 {
+            flex: 1;
+            font-weight: 300;
+            font-size: 13px;
+            letter-spacing: 1.5px;
+            color: #ff0066;
+            text-shadow: 0 0 12px #ff0066;
+        }
+        .new-note-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid #ff0066;
+            background: rgba(11, 5, 24, 0.35);
+            color: #ff0066;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            transition: 0.25s;
+            touch-action: manipulation;
+            flex: none;
+        }
+        .new-note-btn:active {
+            background: #ff0066;
+            color: #0b0518;
+            box-shadow: 0 0 20px #ff0066;
+            transform: scale(0.94);
+        }
+        .search-wrap {
+            padding: 10px 14px;
+        }
+        .search-input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 9px 12px;
+            color: #e0d0ff;
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+            transition: 0.25s;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        .search-input:focus {
+            border-color: #ff0066;
+            box-shadow: 0 0 14px rgba(255, 0, 102, 0.15);
+        }
+        .notes-list {
+            flex: 1;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
-            background: rgba(11, 5, 24, 0.78);
-            -webkit-backdrop-filter: blur(6px);
-            backdrop-filter: blur(6px);
-            border: 1px solid rgba(255, 0, 102, 0.3);
-            border-radius: 24px;
-            padding: 24px;
-            padding-bottom: calc(24px + env(safe-area-inset-bottom));
-            box-shadow: 0 0 40px rgba(255, 0, 102, 0.15);
+            padding: 0 10px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .notes-list::-webkit-scrollbar {
+            width: 3px;
+        }
+        .notes-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 0, 102, 0.4);
+            border-radius: 3px;
+        }
+        .note-item {
+            position: relative;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 14px;
+            padding: 10px 30px 10px 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: left;
+            touch-action: manipulation;
+        }
+        .note-item:active {
+            background: rgba(255, 0, 102, 0.14);
+        }
+        .note-item.active {
+            background: rgba(255, 0, 102, 0.16);
+            border-color: rgba(255, 0, 102, 0.55);
+            box-shadow: 0 0 16px rgba(255, 0, 102, 0.15);
+        }
+        .note-item .ni-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #f0e6ff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 3px;
+        }
+        .note-item .ni-preview {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 3px;
+        }
+        .note-item .ni-date {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.5px;
+        }
+        .note-item .ni-attach-badge {
+            display: inline-block;
+            font-size: 10px;
+            color: #ff0066;
+            margin-left: 4px;
+        }
+        .note-item .ni-del {
+            position: absolute;
+            top: 8px;
+            right: 6px;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px;
+            line-height: 1;
+            touch-action: manipulation;
+        }
+        .note-item .ni-del:active {
+            color: #ff0066;
+        }
+        .notes-empty {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+            text-align: center;
+            padding: 20px 0;
+            letter-spacing: 1px;
+        }
+        .sidebar-foot {
+            padding: 8px 14px 12px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.5px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .sidebar-foot b {
+            color: #ff0066;
+            font-weight: 500;
+        }
+        .main-area {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .widgets-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            flex: none;
+            pointer-events: auto;
+        }
+        .widget-card {
+            border-radius: 18px;
+            padding: 10px 12px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .widget-card .w-label {
+            font-size: 9px;
+            letter-spacing: 1.2px;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+        .widget-card .w-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #ff0066;
+            text-shadow: 0 0 14px rgba(255, 0, 102, 0.4);
+            line-height: 1.2;
+            word-break: break-word;
+        }
+        .widget-card .w-value.small {
+            font-size: 12px;
+            font-weight: 400;
+            color: #e0d0ff;
+            text-shadow: none;
+            line-height: 1.4;
+        }
+        .widget-card .w-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 2px;
+            letter-spacing: 0.5px;
+        }
+        .editor {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 22px;
+            overflow: hidden;
+        }
+        .editor-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 14px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            flex: none;
+        }
+        .editor-head .e-title {
+            flex: 1;
+            font-weight: 300;
+            font-size: 14px;
+            letter-spacing: 1.5px;
+            color: #ff0066;
+            text-shadow: 0 0 14px #ff0066;
             text-align: center;
         }
-        .notes-container h2 {
-            font-weight: 300;
-            font-size: 20px;
-            letter-spacing: 2px;
-            color: #ff0066;
-            text-shadow: 0 0 20px #ff0066;
-            margin-bottom: 15px;
+        .editor-head .e-date {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.5px;
+            flex: none;
         }
-        .notes-container textarea {
+        .editor-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 14px 14px;
+            gap: 10px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            min-height: 0;
+        }
+        .title-input {
             width: 100%;
-            height: 150px;
-            background: rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 14px;
-            padding: 14px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 6px 2px 10px;
+            color: #fff;
+            font-size: 19px;
+            font-weight: 600;
+            font-family: inherit;
+            outline: none;
+            -webkit-user-select: text;
+            user-select: text;
+            flex: none;
+        }
+        .title-input::placeholder {
+            color: rgba(255, 255, 255, 0.25);
+            font-weight: 400;
+        }
+        .title-input:focus {
+            border-bottom-color: #ff0066;
+        }
+        .text-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            resize: none;
             color: #e0d0ff;
             font-size: 16px;
+            line-height: 1.6;
             font-family: 'Courier New', monospace;
-            resize: none;
-            outline: none;
-            transition: 0.3s;
             -webkit-user-select: text;
             user-select: text;
             touch-action: manipulation;
+            min-height: 140px;
+            flex: 1 0 auto;
         }
-        .notes-container textarea:focus {
-            border-color: #ff0066;
-            box-shadow: 0 0 20px rgba(255, 0, 102, 0.2);
+        .text-input::placeholder {
+            color: rgba(255, 255, 255, 0.25);
         }
-        .notes-container .btn-group {
-            margin-top: 16px;
+        .attachments-bar {
             display: flex;
-            gap: 10px;
-            justify-content: center;
+            align-items: center;
+            gap: 8px;
             flex-wrap: wrap;
+            padding: 4px 0 2px;
+            flex: none;
         }
-        .notes-container button {
-            background: transparent;
+        .attach-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(11, 5, 24, 0.35);
             border: 1px solid #ff0066;
             color: #ff0066;
-            padding: 12px 18px;
-            min-height: 44px;
+            padding: 9px 14px;
+            min-height: 40px;
             border-radius: 40px;
-            font-size: 14px;
+            font-size: 13px;
             font-family: inherit;
+            letter-spacing: 0.5px;
             cursor: pointer;
-            transition: 0.3s;
-            letter-spacing: 1px;
-            flex: 1 1 auto;
-            min-width: 110px;
+            transition: 0.25s;
             touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
         }
-        .notes-container button:active {
+        .attach-btn:active {
             background: #ff0066;
             color: #0b0518;
-            box-shadow: 0 0 30px #ff0066;
-            transform: scale(0.97);
+            box-shadow: 0 0 20px #ff0066;
         }
-        .notes-container .status {
+        .attach-hint {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.5px;
+        }
+        .upload-progress {
+            font-size: 11px;
+            color: #ff0066;
+            letter-spacing: 0.5px;
+            margin-left: auto;
+        }
+        .attachments-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-right: 2px;
+            flex: none;
+        }
+        .attachments-grid::-webkit-scrollbar {
+            width: 3px;
+        }
+        .attachments-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 0, 102, 0.4);
+            border-radius: 3px;
+        }
+        .attach-card {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(0, 0, 0, 0.3);
+            aspect-ratio: 1 / 1;
+            cursor: pointer;
+        }
+        .attach-card img,
+        .attach-card video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            pointer-events: none;
+        }
+        .attach-card .attach-type {
+            position: absolute;
+            left: 6px;
+            bottom: 6px;
+            font-size: 10px;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 2px 6px;
+            border-radius: 8px;
+            letter-spacing: 0.5px;
+        }
+        .attach-card .attach-size {
+            position: absolute;
+            left: 6px;
+            top: 6px;
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.8);
+            background: rgba(0, 0, 0, 0.55);
+            padding: 2px 5px;
+            border-radius: 6px;
+            letter-spacing: 0.3px;
+        }
+        .attach-card .attach-del {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(0, 0, 0, 0.65);
+            color: #ff0066;
             font-size: 13px;
-            color: rgba(255, 255, 255, 0.3);
-            margin-top: 18px;
-            letter-spacing: 1px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
         }
-        .notes-container .status span {
+        .attach-card .attach-del:active {
+            background: #ff0066;
+            color: #0b0518;
+        }
+        .editor-empty {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: rgba(255, 255, 255, 0.4);
+            text-align: center;
+            padding: 20px;
+        }
+        .editor-empty .ee-icon {
+            font-size: 44px;
+            opacity: 0.5;
+        }
+        .editor-empty .ee-text {
+            font-size: 13px;
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }
+        .status-bar {
+            padding: 8px 14px 10px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 1px;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            flex: none;
+        }
+        .status-bar span {
             color: #ff0066;
         }
-        @media (max-width: 480px) {
-            .notes-container {
-                width: 92%;
-                padding: 18px;
-                padding-bottom: calc(18px + env(safe-area-inset-bottom));
+        .back-btn {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 0, 102, 0.5);
+            background: rgba(11, 5, 24, 0.5);
+            color: #ff0066;
+            font-size: 18px;
+            cursor: pointer;
+            flex: none;
+            touch-action: manipulation;
+        }
+        .back-btn:active {
+            background: #ff0066;
+            color: #0b0518;
+        }
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.92);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        .lightbox.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .lightbox img,
+        .lightbox video {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+        }
+        .lightbox .lb-close {
+            position: absolute;
+            top: calc(16px + env(safe-area-inset-top));
+            right: 16px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .install-btn {
+            display: none;
+            position: fixed;
+            right: 14px;
+            bottom: calc(14px + env(safe-area-inset-bottom));
+            z-index: 7;
+            align-items: center;
+            gap: 6px;
+            padding: 11px 16px;
+            min-height: 44px;
+            border-radius: 40px;
+            border: 1px solid #ff0066;
+            background: rgba(11, 5, 24, 0.6);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            color: #ff0066;
+            font-family: inherit;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255, 0, 102, 0.25);
+            touch-action: manipulation;
+        }
+        .install-btn.show {
+            display: inline-flex;
+        }
+        .install-btn:active {
+            background: #ff0066;
+            color: #0b0518;
+        }
+        @media (max-width: 1100px) {
+            .sidebar {
+                width: 250px;
+            }
+        }
+        @media (max-width: 900px) {
+            .app {
+                padding: 10px;
+                padding-top: calc(10px + env(safe-area-inset-top));
+                padding-bottom: calc(10px + env(safe-area-inset-bottom));
+                gap: 10px;
+                display: block;
+            }
+            .sidebar {
+                display: none;
+                width: 100%;
+                height: 100%;
                 border-radius: 18px;
             }
-            .notes-container h2 {
-                font-size: 17px;
+            .main-area {
+                width: 100%;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                overflow: hidden;
+                pointer-events: auto;
+            }
+            .app.mobile-list .sidebar {
+                display: flex;
+            }
+            .app.mobile-list .main-area {
+                display: none;
+            }
+            .app.mobile-editor .editor {
+                display: flex;
+                flex: 1;
+            }
+            .app.mobile-editor .widgets-row {
+                display: grid;
+            }
+            .back-btn {
+                display: inline-flex;
+            }
+            .widgets-row {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6px;
+                flex: none;
+            }
+            .widget-card {
+                border-radius: 14px;
+                padding: 7px 8px;
+            }
+            .widget-card .w-label {
+                font-size: 8px;
+                letter-spacing: 0.8px;
+                margin-bottom: 2px;
+            }
+            .widget-card .w-value {
+                font-size: 14px;
+            }
+            .widget-card .w-value.small {
+                font-size: 10px;
+            }
+            .widget-card .w-sub {
+                font-size: 9px;
+            }
+            .editor {
+                border-radius: 18px;
+                flex: 1;
+            }
+            .editor-head {
+                padding: 10px 12px 8px;
+            }
+            .editor-head .e-title {
+                font-size: 12px;
                 letter-spacing: 1px;
             }
-            .notes-container textarea {
-                height: 130px;
+            .editor-head .e-date {
+                font-size: 9px;
+            }
+            .editor-body {
+                padding: 10px 12px 12px;
+            }
+            .title-input {
+                font-size: 17px;
+            }
+            .text-input {
                 font-size: 16px;
-                padding: 12px;
+                min-height: 120px;
             }
-            .notes-container button {
-                padding: 11px 12px;
+            .attachments-grid {
+                grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+                max-height: 170px;
+            }
+            .attach-hint {
+                display: none;
+            }
+        }
+        @media (max-width: 400px) {
+            .widgets-row {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 4px;
+            }
+            .widget-card {
+                padding: 6px 6px;
+            }
+            .widget-card .w-value {
                 font-size: 13px;
-                min-width: 0;
-                flex: 1 1 calc(50% - 8px);
             }
-            .notes-container .btn-group {
-                gap: 8px;
+            .widget-card .w-value.small {
+                font-size: 9px;
             }
-        }
-        @media (max-width: 360px) {
-            .notes-container button {
-                padding: 10px 8px;
-                font-size: 12px;
-                letter-spacing: 0.5px;
+            .widget-card .w-label {
+                font-size: 7px;
             }
-            .notes-container h2 {
-                font-size: 15px;
+            .title-input {
+                font-size: 16px;
             }
-            .notes-container textarea {
-                height: 110px;
+            .editor-head .e-title {
+                font-size: 11px;
             }
         }
-        @media (max-height: 500px) {
-            .notes-container textarea {
-                height: 90px;
+        @media (max-height: 480px) {
+            .widgets-row {
+                display: none;
             }
-            .notes-container {
-                padding: 14px;
+            .editor-body {
+                padding: 8px 10px;
+            }
+            .text-input {
+                min-height: 70px;
+            }
+            .attachments-grid {
+                max-height: 110px;
             }
         }
     </style>
@@ -182,15 +740,69 @@
 
     <canvas id="animeCanvas"></canvas>
 
-    <div class="notes-container">
-        <h2>✦ ЗАМЕТКИ ПОД НЕБОМ ✦</h2>
-        <textarea id="noteArea" placeholder="Напиши что-то важное..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
-        <div class="btn-group">
-            <button onclick="saveNote()">💾 Сохранить</button>
-            <button onclick="loadNote()">📂 Загрузить</button>
-            <button onclick="clearNote()">🗑️ Очистить</button>
+    <button class="install-btn" id="installBtn">📲 Установить приложение</button>
+
+    <div class="app" id="app">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-head">
+                <h3>📝 ЗАМЕТКИ</h3>
+                <button class="new-note-btn" id="newNoteBtn" title="Новая заметка">+</button>
+            </div>
+            <div class="search-wrap">
+                <input type="text" class="search-input" id="searchInput" placeholder="Поиск по заметкам..." autocomplete="off" spellcheck="false">
+            </div>
+            <div class="notes-list" id="notesList"></div>
+            <div class="sidebar-foot">Всего заметок: <b id="notesCount">0</b></div>
+        </aside>
+
+        <div class="main-area">
+            <div class="widgets-row">
+                <div class="widget-card" id="widgetClock">
+                    <div class="w-label">Сейчас</div>
+                    <div class="w-value" id="clockTime">--:--</div>
+                    <div class="w-sub" id="clockDate">--</div>
+                </div>
+                <div class="widget-card" id="widgetNotesCount">
+                    <div class="w-label">Заметок</div>
+                    <div class="w-value" id="widgetNotesCountValue">0</div>
+                    <div class="w-sub">в базе</div>
+                </div>
+                <div class="widget-card quote-widget" id="widgetQuote">
+                    <div class="w-label">Цитата дня</div>
+                    <div class="w-value small" id="quoteText">Загрузка...</div>
+                </div>
+            </div>
+
+            <section class="editor">
+                <div class="editor-head">
+                    <button class="back-btn" id="backBtn" aria-label="Назад">←</button>
+                    <div class="e-date" id="editorDate"></div>
+                    <div class="e-title">✦ ЗАМЕТКИ ПОД НЕБОМ ✦</div>
+                    <div class="e-date" id="editorDateRight"></div>
+                </div>
+                <div class="editor-body" id="editorBody">
+                    <input type="text" class="title-input" id="titleInput" placeholder="Заголовок" autocomplete="off">
+                    <textarea class="text-input" id="textInput" placeholder="Начни писать..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
+                    <div class="attachments-bar">
+                        <button class="attach-btn" id="attachBtn">📎 Прикрепить</button>
+                        <span class="attach-hint" id="attachHint">фото, картинки, видео (до 5 ГБ)</span>
+                        <span class="upload-progress" id="uploadProgress"></span>
+                        <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none;">
+                    </div>
+                    <div class="attachments-grid" id="attachmentsGrid"></div>
+                </div>
+                <div class="editor-empty" id="editorEmpty" style="display:none;">
+                    <div class="ee-icon">📝</div>
+                    <div class="ee-text">Выбери заметку слева<br>или создай новую кнопкой «+»</div>
+                </div>
+                <div class="status-bar">// <span id="noteStatus">готово</span> //</div>
+            </section>
         </div>
-        <div class="status">// <span id="noteStatus">пусто</span> //</div>
+    </div>
+
+    <div class="lightbox" id="lightbox">
+        <button class="lb-close" id="lbClose">✕</button>
+        <div id="lbContent"></div>
     </div>
 
     <script>
@@ -214,11 +826,11 @@
         var petals = [];
         var stars = [];
 
-        for (var i = 0; i < 60; i++) {
-            stars.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight * 0.7, r: Math.random() * 1.5, alpha: Math.random() });
+        for (var i = 0; i < 70; i++) {
+            stars.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight * 0.7, r: Math.random() * 1.6, alpha: Math.random() });
         }
 
-        for (var j = 0; j < 35; j++) {
+        for (var j = 0; j < 45; j++) {
             petals.push({
                 x: Math.random() * window.innerWidth,
                 y: Math.random() * window.innerHeight,
@@ -281,37 +893,721 @@
 
         drawAnimeScene();
 
-        function saveNote() {
-            var text = document.getElementById('noteArea').value;
-            localStorage.setItem('animeNote', text);
-            document.getElementById('noteStatus').innerText = 'сохранено';
-            setTimeout(function() { document.getElementById('noteStatus').innerText = 'готово'; }, 1500);
+        var DB_NAME = 'animeNotesDB';
+        var DB_VERSION = 1;
+        var STORE_NOTES = 'notes';
+        var STORE_FILES = 'files';
+        var db = null;
+        var MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024;
+        var CHUNK_SIZE = 8 * 1024 * 1024;
+
+        function openDB() {
+            return new Promise(function (resolve, reject) {
+                var req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = function (e) {
+                    var d = e.target.result;
+                    if (!d.objectStoreNames.contains(STORE_NOTES)) {
+                        d.createObjectStore(STORE_NOTES, { keyPath: 'id' });
+                    }
+                    if (!d.objectStoreNames.contains(STORE_FILES)) {
+                        d.createObjectStore(STORE_FILES, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = function (e) {
+                    db = e.target.result;
+                    resolve(db);
+                };
+                req.onerror = function (e) {
+                    reject(e.target.error);
+                };
+            });
         }
 
-        function loadNote() {
-            var saved = localStorage.getItem('animeNote');
-            if (saved !== null) {
-                document.getElementById('noteArea').value = saved;
-                document.getElementById('noteStatus').innerText = 'загружено';
-                setTimeout(function() { document.getElementById('noteStatus').innerText = 'готово'; }, 1500);
-            } else {
-                document.getElementById('noteStatus').innerText = 'пусто';
+        function txStore(storeName, mode) {
+            return db.transaction(storeName, mode).objectStore(storeName);
+        }
+
+        function dbGetAll(storeName) {
+            return new Promise(function (resolve, reject) {
+                var req = txStore(storeName, 'readonly').getAll();
+                req.onsuccess = function () { resolve(req.result || []); };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        function dbPut(storeName, value) {
+            return new Promise(function (resolve, reject) {
+                var req = txStore(storeName, 'readwrite').put(value);
+                req.onsuccess = function () { resolve(); };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        function dbDelete(storeName, key) {
+            return new Promise(function (resolve, reject) {
+                var req = txStore(storeName, 'readwrite').delete(key);
+                req.onsuccess = function () { resolve(); };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        function dbGet(storeName, key) {
+            return new Promise(function (resolve, reject) {
+                var req = txStore(storeName, 'readonly').get(key);
+                req.onsuccess = function () { resolve(req.result || null); };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        function saveBlobInChunks(file, onProgress) {
+            return new Promise(function (resolve, reject) {
+                var chunkIndex = 0;
+                var totalSize = file.size;
+                var received = 0;
+                var id = 'f' + Date.now() + Math.floor(Math.random() * 100000);
+                var meta = {
+                    id: id,
+                    name: file.name,
+                    type: file.type || 'application/octet-stream',
+                    size: totalSize,
+                    chunks: Math.ceil(totalSize / CHUNK_SIZE),
+                    isChunked: true
+                };
+
+                function next() {
+                    if (received >= totalSize) {
+                        resolve(meta);
+                        return;
+                    }
+                    var end = Math.min(received + CHUNK_SIZE, totalSize);
+                    var slice = file.slice(received, end);
+                    var chunkId = id + '_' + chunkIndex;
+                    var rec = {
+                        id: chunkId,
+                        parentId: id,
+                        index: chunkIndex,
+                        blob: slice
+                    };
+                    var tx = db.transaction(STORE_FILES, 'readwrite');
+                    tx.objectStore(STORE_FILES).put(rec);
+                    tx.oncomplete = function () {
+                        received = end;
+                        chunkIndex++;
+                        if (onProgress) onProgress(received, totalSize);
+                        next();
+                    };
+                    tx.onerror = function (e) {
+                        reject(e.target.error);
+                    };
+                }
+
+                var metaTx = db.transaction(STORE_FILES, 'readwrite');
+                metaTx.objectStore(STORE_FILES).put(meta);
+                metaTx.oncomplete = function () {
+                    next();
+                };
+                metaTx.onerror = function (e) {
+                    reject(e.target.error);
+                };
+            });
+        }
+
+        function loadBlobFromChunks(meta) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction(STORE_FILES, 'readonly');
+                var store = tx.objectStore(STORE_FILES);
+                var req = store.getAll();
+                req.onsuccess = function () {
+                    var all = req.result || [];
+                    var parts = all.filter(function (x) {
+                        return x && x.parentId === meta.id;
+                    }).sort(function (a, b) {
+                        return a.index - b.index;
+                    }).map(function (x) { return x.blob; });
+                    var blob = new Blob(parts, { type: meta.type });
+                    resolve(blob);
+                };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        function deleteFile(id) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction(STORE_FILES, 'readwrite');
+                var store = tx.objectStore(STORE_FILES);
+                var req = store.openCursor();
+                req.onsuccess = function (e) {
+                    var cursor = e.target.result;
+                    if (cursor) {
+                        var val = cursor.value;
+                        if (val && (val.id === id || val.parentId === id)) {
+                            cursor.delete();
+                        }
+                        cursor.continue();
+                    } else {
+                        resolve();
+                    }
+                };
+                req.onerror = function () { reject(req.error); };
+            });
+        }
+
+        var notes = [];
+        var activeId = null;
+        var saveTimer = null;
+        var searchQuery = '';
+        var fileUrls = {};
+
+        function makeId() {
+            return 'n' + Date.now() + Math.floor(Math.random() * 1000);
+        }
+
+        function nowString() {
+            var d = new Date();
+            var hh = String(d.getHours()).padStart(2, '0');
+            var mm = String(d.getMinutes()).padStart(2, '0');
+            var dd = String(d.getDate()).padStart(2, '0');
+            var mo = String(d.getMonth() + 1).padStart(2, '0');
+            var yr = d.getFullYear();
+            return dd + '.' + mo + '.' + yr + ' ' + hh + ':' + mm;
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' Б';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' КБ';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' МБ';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' ГБ';
+        }
+
+        function revokeFileUrls() {
+            Object.keys(fileUrls).forEach(function (k) {
+                try { URL.revokeObjectURL(fileUrls[k]); } catch (e) {}
+            });
+            fileUrls = {};
+        }
+
+        function getActive() {
+            for (var i = 0; i < notes.length; i++) {
+                if (notes[i].id === activeId) return notes[i];
+            }
+            return null;
+        }
+
+        function sortedNotes() {
+            return notes.slice().sort(function (a, b) {
+                return (b.updated || 0) - (a.updated || 0);
+            });
+        }
+
+        function filteredNotes() {
+            var q = searchQuery.trim().toLowerCase();
+            var arr = sortedNotes();
+            if (!q) return arr;
+            return arr.filter(function (n) {
+                return ((n.title || '') + ' ' + (n.text || '')).toLowerCase().indexOf(q) !== -1;
+            });
+        }
+
+        function renderList() {
+            var list = document.getElementById('notesList');
+            var countEl = document.getElementById('notesCount');
+            var widgetCount = document.getElementById('widgetNotesCountValue');
+            countEl.innerText = notes.length;
+            if (widgetCount) widgetCount.innerText = notes.length;
+            list.innerHTML = '';
+
+            var arr = filteredNotes();
+            if (arr.length === 0) {
+                var empty = document.createElement('div');
+                empty.className = 'notes-empty';
+                empty.innerText = searchQuery ? '// ничего не найдено //' : '// заметок пока нет //';
+                list.appendChild(empty);
+                return;
+            }
+
+            arr.forEach(function (n) {
+                var item = document.createElement('div');
+                item.className = 'note-item' + (n.id === activeId ? ' active' : '');
+                item.onclick = function (e) {
+                    if (e.target.classList.contains('ni-del')) return;
+                    selectNote(n.id);
+                    if (window.innerWidth <= 900) showEditorOnMobile();
+                };
+
+                var title = document.createElement('div');
+                title.className = 'ni-title';
+                title.innerText = n.title || 'Без названия';
+                item.appendChild(title);
+
+                var preview = document.createElement('div');
+                preview.className = 'ni-preview';
+                var firstLine = (n.text || '').split('\n').join(' ').trim();
+                preview.innerText = firstLine || '…';
+                item.appendChild(preview);
+
+                var date = document.createElement('div');
+                date.className = 'ni-date';
+                date.innerText = n.date || '';
+                if (n.attachmentIds && n.attachmentIds.length) {
+                    var badge = document.createElement('span');
+                    badge.className = 'ni-attach-badge';
+                    badge.innerText = '📎 ' + n.attachmentIds.length;
+                    date.appendChild(badge);
+                }
+                item.appendChild(date);
+
+                var del = document.createElement('button');
+                del.className = 'ni-del';
+                del.innerText = '✕';
+                del.title = 'Удалить';
+                del.onclick = function (e) {
+                    e.stopPropagation();
+                    deleteNote(n.id);
+                };
+                item.appendChild(del);
+
+                list.appendChild(item);
+            });
+        }
+
+        function setEditorVisible(visible) {
+            document.getElementById('editorBody').style.display = visible ? 'flex' : 'none';
+            document.getElementById('editorEmpty').style.display = visible ? 'none' : 'flex';
+        }
+
+        function renderAttachments() {
+            var grid = document.getElementById('attachmentsGrid');
+            grid.innerHTML = '';
+            var n = getActive();
+            if (!n) return;
+            var ids = n.attachmentIds || [];
+            document.getElementById('attachHint').innerText = ids.length
+                ? (ids.length + ' вложений')
+                : 'фото, картинки, видео (до 5 ГБ)';
+
+            ids.forEach(function (fid) {
+                dbGet(STORE_FILES, fid).then(function (rec) {
+                    if (!rec) return;
+                    var card = document.createElement('div');
+                    card.className = 'attach-card';
+                    card.onclick = function (e) {
+                        if (e.target.classList.contains('attach-del')) return;
+                        openLightbox(fid, rec);
+                    };
+
+                    function attachUrl(url) {
+                        if (rec.type.indexOf('video') === 0) {
+                            var v = document.createElement('video');
+                            v.src = url;
+                            v.muted = true;
+                            v.playsInline = true;
+                            v.preload = 'metadata';
+                            card.appendChild(v);
+                        } else {
+                            var img = document.createElement('img');
+                            img.src = url;
+                            img.alt = rec.name || 'image';
+                            card.appendChild(img);
+                        }
+                    }
+
+                    if (fileUrls[fid]) {
+                        attachUrl(fileUrls[fid]);
+                    } else if (rec.isChunked) {
+                        loadBlobFromChunks(rec).then(function (blob) {
+                            var url = URL.createObjectURL(blob);
+                            fileUrls[fid] = url;
+                            attachUrl(url);
+                        });
+                    } else if (rec.blob) {
+                        var url = URL.createObjectURL(rec.blob);
+                        fileUrls[fid] = url;
+                        attachUrl(url);
+                    }
+
+                    var type = document.createElement('div');
+                    type.className = 'attach-type';
+                    type.innerText = rec.type.indexOf('video') === 0 ? '🎬 видео' : '🖼 фото';
+                    card.appendChild(type);
+
+                    var size = document.createElement('div');
+                    size.className = 'attach-size';
+                    size.innerText = formatSize(rec.size || 0);
+                    card.appendChild(size);
+
+                    var del = document.createElement('button');
+                    del.className = 'attach-del';
+                    del.innerText = '✕';
+                    del.onclick = function (e) {
+                        e.stopPropagation();
+                        removeAttachment(fid);
+                    };
+                    card.appendChild(del);
+
+                    grid.appendChild(card);
+                });
+            });
+        }
+
+        function openLightbox(fid, rec) {
+            var lb = document.getElementById('lightbox');
+            var content = document.getElementById('lbContent');
+            content.innerHTML = '';
+
+            function show(url) {
+                if (rec.type.indexOf('video') === 0) {
+                    var v = document.createElement('video');
+                    v.src = url;
+                    v.controls = true;
+                    v.autoplay = true;
+                    v.playsInline = true;
+                    v.style.maxWidth = '100%';
+                    v.style.maxHeight = '100%';
+                    content.appendChild(v);
+                } else {
+                    var img = document.createElement('img');
+                    img.src = url;
+                    content.appendChild(img);
+                }
+                lb.classList.add('open');
+            }
+
+            if (fileUrls[fid]) {
+                show(fileUrls[fid]);
+            } else if (rec.isChunked) {
+                loadBlobFromChunks(rec).then(function (blob) {
+                    var url = URL.createObjectURL(blob);
+                    fileUrls[fid] = url;
+                    show(url);
+                });
+            } else if (rec.blob) {
+                var url = URL.createObjectURL(rec.blob);
+                fileUrls[fid] = url;
+                show(url);
             }
         }
 
-        function clearNote() {
-            document.getElementById('noteArea').value = '';
-            localStorage.removeItem('animeNote');
-            document.getElementById('noteStatus').innerText = 'очищено';
-            setTimeout(function() { document.getElementById('noteStatus').innerText = 'пусто'; }, 1500);
+        function closeLightbox() {
+            var lb = document.getElementById('lightbox');
+            var content = document.getElementById('lbContent');
+            var v = content.querySelector('video');
+            if (v) { try { v.pause(); } catch (e) {} }
+            content.innerHTML = '';
+            lb.classList.remove('open');
+        }
+
+        function selectNote(id) {
+            activeId = id;
+            var n = getActive();
+            revokeFileUrls();
+            if (!n) {
+                setEditorVisible(false);
+                document.getElementById('editorDate').innerText = '';
+                document.getElementById('editorDateRight').innerText = '';
+                renderList();
+                return;
+            }
+            setEditorVisible(true);
+            document.getElementById('titleInput').value = n.title || '';
+            document.getElementById('textInput').value = n.text || '';
+            document.getElementById('editorDate').innerText = n.date || '';
+            document.getElementById('editorDateRight').innerText = n.date || '';
+            document.getElementById('noteStatus').innerText = 'выбрана';
+            setTimeout(function () {
+                if (document.getElementById('noteStatus').innerText === 'выбрана') {
+                    document.getElementById('noteStatus').innerText = 'готово';
+                }
+            }, 1200);
+            renderList();
+            renderAttachments();
+        }
+
+        function newNote() {
+            var n = {
+                id: makeId(),
+                title: '',
+                text: '',
+                date: nowString(),
+                updated: Date.now(),
+                attachmentIds: []
+            };
+            notes.unshift(n);
+            dbPut(STORE_NOTES, n);
+            selectNote(n.id);
+            if (window.innerWidth <= 900) showEditorOnMobile();
+            document.getElementById('titleInput').focus();
+        }
+
+        function deleteNote(id) {
+            var n = notes.filter(function (x) { return x.id === id; })[0];
+            if (n && ((n.title || '').trim() || (n.text || '').trim())) {
+                if (!confirm('Удалить заметку «' + (n.title || 'Без названия') + '»?')) return;
+            }
+            var ids = (n && n.attachmentIds) ? n.attachmentIds : [];
+            ids.forEach(function (fid) {
+                deleteFile(fid);
+                if (fileUrls[fid]) {
+                    try { URL.revokeObjectURL(fileUrls[fid]); } catch (e) {}
+                    delete fileUrls[fid];
+                }
+            });
+            notes = notes.filter(function (x) { return x.id !== id; });
+            dbDelete(STORE_NOTES, id);
+            if (activeId === id) {
+                var arr = sortedNotes();
+                activeId = arr.length ? arr[0].id : null;
+                selectNote(activeId);
+            } else {
+                renderList();
+            }
+        }
+
+        function updateActive() {
+            var n = getActive();
+            if (!n) return;
+            n.title = document.getElementById('titleInput').value;
+            n.text = document.getElementById('textInput').value;
+            n.updated = Date.now();
+            n.date = nowString();
+            if (!n.attachmentIds) n.attachmentIds = [];
+            dbPut(STORE_NOTES, n);
+        }
+
+        function scheduleAutosave() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(function () {
+                updateActive();
+                var n = getActive();
+                if (n) {
+                    document.getElementById('editorDate').innerText = n.date;
+                    document.getElementById('editorDateRight').innerText = n.date;
+                }
+                document.getElementById('noteStatus').innerText = 'сохранено';
+                renderList();
+                setTimeout(function () {
+                    if (document.getElementById('noteStatus').innerText === 'сохранено') {
+                        document.getElementById('noteStatus').innerText = 'готово';
+                    }
+                }, 1200);
+            }, 400);
+        }
+
+        function addFiles(fileList) {
+            var n = getActive();
+            if (!n) return;
+            if (!n.attachmentIds) n.attachmentIds = [];
+            var arr = Array.prototype.slice.call(fileList);
+            var progressEl = document.getElementById('uploadProgress');
+            var chain = Promise.resolve();
+
+            arr.forEach(function (file) {
+                chain = chain.then(function () {
+                    if (file.size > MAX_FILE_SIZE) {
+                        document.getElementById('noteStatus').innerText = 'файл больше 5 ГБ';
+                        return;
+                    }
+                    progressEl.innerText = 'загрузка: ' + file.name + ' (' + formatSize(file.size) + ')';
+                    return saveBlobInChunks(file, function (done, total) {
+                        var pct = Math.round(done / total * 100);
+                        progressEl.innerText = pct + '% · ' + file.name;
+                    }).then(function (meta) {
+                        meta.noteId = n.id;
+                        n.attachmentIds.push(meta.id);
+                        progressEl.innerText = '';
+                    });
+                });
+            });
+
+            chain.then(function () {
+                n.updated = Date.now();
+                n.date = nowString();
+                return dbPut(STORE_NOTES, n);
+            }).then(function () {
+                document.getElementById('editorDate').innerText = n.date;
+                document.getElementById('editorDateRight').innerText = n.date;
+                renderList();
+                renderAttachments();
+                document.getElementById('noteStatus').innerText = 'вложения добавлены';
+                setTimeout(function () {
+                    if (document.getElementById('noteStatus').innerText === 'вложения добавлены') {
+                        document.getElementById('noteStatus').innerText = 'готово';
+                    }
+                }, 1200);
+            }).catch(function (err) {
+                console.error(err);
+                progressEl.innerText = '';
+                document.getElementById('noteStatus').innerText = 'ошибка вложения';
+            });
+        }
+
+        function removeAttachment(fid) {
+            var n = getActive();
+            if (!n) return;
+            n.attachmentIds = (n.attachmentIds || []).filter(function (x) { return x !== fid; });
+            n.updated = Date.now();
+            deleteFile(fid).then(function () {
+                if (fileUrls[fid]) {
+                    try { URL.revokeObjectURL(fileUrls[fid]); } catch (e) {}
+                    delete fileUrls[fid];
+                }
+                return dbPut(STORE_NOTES, n);
+            }).then(function () {
+                renderAttachments();
+                renderList();
+            });
+        }
+
+        var appEl = document.getElementById('app');
+
+        function showListOnMobile() {
+            if (window.innerWidth <= 900) {
+                appEl.classList.add('mobile-list');
+                appEl.classList.remove('mobile-editor');
+            }
+        }
+        function showEditorOnMobile() {
+            if (window.innerWidth <= 900) {
+                appEl.classList.remove('mobile-list');
+                appEl.classList.add('mobile-editor');
+            }
+        }
+        function initMobileView() {
+            if (window.innerWidth <= 900) {
+                if (appEl.classList.contains('mobile-editor')) return;
+                if (!appEl.classList.contains('mobile-list')) {
+                    appEl.classList.add('mobile-list');
+                }
+            } else {
+                appEl.classList.remove('mobile-list', 'mobile-editor');
+            }
+        }
+
+        function updateClock() {
+            var d = new Date();
+            var hh = String(d.getHours()).padStart(2, '0');
+            var mm = String(d.getMinutes()).padStart(2, '0');
+            var t = document.getElementById('clockTime');
+            var dt = document.getElementById('clockDate');
+            if (t) t.innerText = hh + ':' + mm;
+            if (dt) {
+                var months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+                dt.innerText = d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+            }
+        }
+
+        function loadQuoteWidget() {
+            var quoteEl = document.getElementById('quoteText');
+            if (!quoteEl) return;
+            Promise.all([
+                fetch('widgets/quote.json').then(function (r) { return r.json(); }),
+                fetch('widgets/quote-data.json').then(function (r) { return r.json(); })
+            ]).then(function (res) {
+                var tpl = res[0];
+                var data = res[1];
+                var str = JSON.stringify(tpl).replace(/\{\{(\w+)\}\}/g, function (_, key) {
+                    return (data[key] !== undefined ? data[key] : '');
+                });
+                var card = JSON.parse(str);
+                var texts = [];
+                (card.body || []).forEach(function (b) {
+                    if (b.type === 'TextBlock' && b.text && b.text !== 'Цитата дня') texts.push(b.text);
+                });
+                quoteEl.innerText = texts.join(' · ') || '—';
+            }).catch(function () {
+                quoteEl.innerText = 'не удалось загрузить';
+            });
+        }
+
+        document.getElementById('backBtn').addEventListener('click', function () {
+            showListOnMobile();
+        });
+        document.getElementById('newNoteBtn').addEventListener('click', function () {
+            newNote();
+        });
+        document.getElementById('titleInput').addEventListener('input', scheduleAutosave);
+        document.getElementById('textInput').addEventListener('input', scheduleAutosave);
+        document.getElementById('searchInput').addEventListener('input', function (e) {
+            searchQuery = e.target.value;
+            renderList();
+        });
+        document.getElementById('attachBtn').addEventListener('click', function () {
+            document.getElementById('fileInput').click();
+        });
+        document.getElementById('fileInput').addEventListener('change', function (e) {
+            if (e.target.files && e.target.files.length) {
+                addFiles(e.target.files);
+                e.target.value = '';
+            }
+        });
+        document.getElementById('lbClose').addEventListener('click', closeLightbox);
+        document.getElementById('lightbox').addEventListener('click', function (e) {
+            if (e.target.id === 'lightbox') closeLightbox();
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 900) {
+                appEl.classList.remove('mobile-list', 'mobile-editor');
+            } else if (!appEl.classList.contains('mobile-list') && !appEl.classList.contains('mobile-editor')) {
+                appEl.classList.add('mobile-list');
+            }
+        });
+
+        window.addEventListener('beforeunload', function () {
+            revokeFileUrls();
+        });
+
+        var deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            var btn = document.getElementById('installBtn');
+            if (btn) btn.classList.add('show');
+        });
+        document.getElementById('installBtn').addEventListener('click', function () {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(function () {
+                    deferredPrompt = null;
+                    document.getElementById('installBtn').classList.remove('show');
+                });
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('sw.js').catch(function (err) {
+                    console.log('SW registration failed:', err);
+                });
+            });
         }
 
         window.onload = function() {
-            var saved = localStorage.getItem('animeNote');
-            if (saved !== null) {
-                document.getElementById('noteArea').value = saved;
-                document.getElementById('noteStatus').innerText = 'загружено';
-            }
+            initMobileView();
+            updateClock();
+            setInterval(updateClock, 15000);
+            loadQuoteWidget();
+
+            openDB().then(function () {
+                return dbGetAll(STORE_NOTES);
+            }).then(function (arr) {
+                notes = arr || [];
+                if (notes.length === 0) {
+                    var n = { id: makeId(), title: '', text: '', date: nowString(), updated: Date.now(), attachmentIds: [] };
+                    notes.push(n);
+                    return dbPut(STORE_NOTES, n).then(function () {
+                        activeId = n.id;
+                    });
+                } else {
+                    activeId = sortedNotes()[0].id;
+                }
+            }).then(function () {
+                selectNote(activeId);
+                renderList();
+                if (window.innerWidth <= 900) showListOnMobile();
+            }).catch(function (err) {
+                console.error('IndexedDB error:', err);
+                document.getElementById('noteStatus').innerText = 'ошибка БД';
+            });
         };
     </script>
 </body>
