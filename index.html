@@ -1495,28 +1495,51 @@
             }
         }
 
+        var quoteList = [];
+        var quoteIndex = 0;
+        var quoteTimer = null;
+
+        function renderQuote() {
+            var quoteEl = document.getElementById('quoteText');
+            if (!quoteEl || !quoteList.length) return;
+            quoteEl.innerText = quoteList[quoteIndex % quoteList.length];
+        }
+
         function loadQuoteWidget() {
             var quoteEl = document.getElementById('quoteText');
             if (!quoteEl) return;
-            Promise.all([
-                fetch('widgets/quote.json').then(function (r) { return r.json(); }),
-                fetch('widgets/quote-data.json').then(function (r) { return r.json(); })
-            ]).then(function (res) {
-                var tpl = res[0];
-                var data = res[1];
-                var str = JSON.stringify(tpl).replace(/\{\{(\w+)\}\}/g, function (_, key) {
-                    return (data[key] !== undefined ? data[key] : '');
+            fetch('widgets/quote-data.json')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (Array.isArray(data.quotes) && data.quotes.length) {
+                        quoteList = data.quotes;
+                        var saved = localStorage.getItem('quoteIndex');
+                        quoteIndex = saved ? (parseInt(saved, 10) || 0) : Math.floor(Math.random() * quoteList.length);
+                        renderQuote();
+                        if (quoteTimer) clearInterval(quoteTimer);
+                        quoteTimer = setInterval(function () {
+                            quoteIndex = (quoteIndex + 1) % quoteList.length;
+                            localStorage.setItem('quoteIndex', quoteIndex);
+                            renderQuote();
+                        }, 15000);
+                    } else if (data.quote) {
+                        quoteList = [data.quote];
+                        renderQuote();
+                    } else {
+                        quoteEl.innerText = '—';
+                    }
+                })
+                .catch(function () {
+                    quoteEl.innerText = 'не удалось загрузить';
                 });
-                var card = JSON.parse(str);
-                var texts = [];
-                (card.body || []).forEach(function (b) {
-                    if (b.type === 'TextBlock' && b.text && b.text !== 'Цитата дня') texts.push(b.text);
-                });
-                quoteEl.innerText = texts.join(' · ') || '—';
-            }).catch(function () {
-                quoteEl.innerText = 'не удалось загрузить';
-            });
         }
+
+        document.getElementById('widgetQuote').addEventListener('click', function () {
+            if (!quoteList.length) return;
+            quoteIndex = (quoteIndex + 1) % quoteList.length;
+            localStorage.setItem('quoteIndex', quoteIndex);
+            renderQuote();
+        });
 
         document.getElementById('backBtn').addEventListener('click', function () {
             showListOnMobile();
